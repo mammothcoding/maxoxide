@@ -2,6 +2,50 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.0.0] - 2026-12-14
+
+### EN
+
+#### Release summary
+
+This major release aligns `bot_added` with the current MAX event shape, raises the minimum supported Rust version to 1.88, and updates the HMAC-SHA256 implementation to the current RustCrypto generation.
+
+#### Breaking changes
+
+- `Update::BotAdded.user` is now `Option<User>`. MAX no longer includes `user` in current `bot_added` events, while payloads from the previous format remain readable as `Some(user)`.
+- The minimum supported Rust version is now Rust 1.88.
+
+#### Fixed
+
+- A valid `bot_added` event without `user` is now deserialized as `Update::BotAdded` instead of falling back to `Update::Unknown`. Dispatcher handlers and `Update::chat_id()` therefore continue to work with the current event format.
+
+#### Changed
+
+- Updated `hmac` from 0.12 to 0.13 and `sha2` from 0.10 to 0.11.3. Mini App, contact, and webhook verification retain the same HMAC-SHA256 and SHA-256 wire behavior.
+- `Bot::add_members` is no longer deprecated because the current MAX documentation and OpenAPI 0.0.34 include `POST /chats/{chatId}/members`. MAX still marks the method as restricted, so callers must handle access and per-user failures.
+- Bumped the crate version to `5.0.0`.
+
+### RU
+
+#### Кратко о релизе
+
+Этот мажорный релиз приводит `bot_added` к актуальной форме события MAX, повышает минимальную поддерживаемую версию Rust до 1.88 и обновляет реализацию HMAC-SHA256 до актуального поколения RustCrypto.
+
+#### Ломающие изменения
+
+- Поле `Update::BotAdded.user` теперь имеет тип `Option<User>`. MAX больше не передаёт `user` в актуальных событиях `bot_added`, при этом прежний формат по-прежнему читается как `Some(user)`.
+- Минимальная поддерживаемая версия Rust повышена до 1.88.
+
+#### Исправлено
+
+- Корректное событие `bot_added` без `user` теперь десериализуется как `Update::BotAdded`, а не преобразуется в `Update::Unknown`. Поэтому обработчики Dispatcher и `Update::chat_id()` продолжают работать с актуальным форматом события.
+
+#### Изменено
+
+- `hmac` обновлён с 0.12 до 0.13, а `sha2` — с 0.10 до 0.11.3. Проверка Mini App, контактов и webhook сохраняет прежнее представление HMAC-SHA256 и SHA-256 в протоколе.
+- С `Bot::add_members` снята пометка об устаревании, поскольку актуальная документация MAX и OpenAPI 0.0.34 содержат `POST /chats/{chatId}/members`. MAX по-прежнему указывает, что метод ограничен, поэтому вызывающая сторона должна обрабатывать ошибки доступа и отдельных пользователей.
+- Версия крейта повышена до `5.0.0`.
+
 ## [4.0.1] - 2026-11-17
 
 ### EN

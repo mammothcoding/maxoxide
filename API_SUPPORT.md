@@ -2,7 +2,7 @@
 
 ## English
 
-The table summarizes MAX API support in maxoxide 4.0.
+The table summarizes MAX API support in maxoxide 5.0.
 
 Support statuses are based on the public MAX API documentation and the public
 contracts of the official Go and TypeScript SDKs. Experimental and partner-only
@@ -14,10 +14,12 @@ areas are identified explicitly.
 | `PATCH /me/commands` | Stable typed | Replaces up to 32 commands |
 | `GET /chats` | Removed | MAX no longer supports it; persist IDs from updates |
 | Chat by ID/link, edit, delete, actions | Typed | Link variants are safely path-encoded |
-| Pin and membership/admin methods | Typed | Includes `view_stats` and unknown permissions; `add_members` is deprecated after endpoint removal |
+| Pin and membership/admin methods | Typed | Includes `view_stats` and unknown permissions; MAX currently restricts `add_members`, so callers must handle access and per-user failures |
 | Send/edit/delete/get messages | Typed | Chat/user addressing, validation, reply/forward, and `before`/`after` pagination; legacy `from`/`to` signatures remain available |
+| `clipboard` button | Typed, client-dependent | Matches current REST/OpenAPI and official SDKs; some MAX clients have been observed omitting it from rendered keyboards |
 | Callback answers | Typed | Replacement message and `disable_link_preview`; legacy `notification` remains wire-compatible but is deprecated |
 | Subscriptions and long polling | Typed | Webhook recommended for production |
+| `bot_added` updates | Typed | Current events without `user` and previous events with `user` are both accepted |
 | Upload URL | Typed with preflight | Decimal limits: image 50 MB, video 250 MB, audio 256 MB, file 4 GB |
 | Multipart upload | Streaming | File is not fully buffered |
 | Resumable upload | Streaming typed helper | `Content-Range`, current-chunk retry, progress, cancellation |
@@ -40,6 +42,7 @@ areas are identified explicitly.
 - A malformed known update falls back to `Update::Unknown` instead of losing delivery.
 - Typed request methods validate documented limits before I/O.
 - Incoming 3.x video/audio metadata nested in `payload` remains readable, while serialization uses the current top-level shape.
+- The optional `bot_added.user` preserves compatibility with both the current and previous event shapes.
 - A removed endpoint may retain a deprecated signature for a compatible release, but calls can still fail at the platform boundary.
 
 ### Comments
@@ -56,7 +59,7 @@ Comment events are also represented by `Update::CommentCreated`, `Update::Commen
 
 ## Русский
 
-В таблице приведена поддержка MAX API в maxoxide 4.0.
+В таблице приведена поддержка MAX API в maxoxide 5.0.
 
 Статусы основаны на публичной документации MAX API и открытых контрактах
 официальных SDK для Go и TypeScript. Экспериментальные и доступные только партнёрам
@@ -68,10 +71,12 @@ Comment events are also represented by `Update::CommentCreated`, `Update::Commen
 | `PATCH /me/commands` | Стабильная типизация | Заменяет до 32 команд |
 | `GET /chats` | Удалено | MAX больше не поддерживает метод; сохраняйте идентификаторы из обновлений |
 | Получение чата по ID/ссылке, изменение, удаление, действия | Типизировано | Варианты ссылок безопасно кодируются как сегменты пути |
-| Закрепление сообщений, участники и администраторы | Типизировано | Включает `view_stats` и сохранение неизвестных разрешений; `add_members` устарел после удаления endpoint |
+| Закрепление сообщений, участники и администраторы | Типизировано | Включает `view_stats` и сохранение неизвестных разрешений; MAX сейчас ограничивает `add_members`, поэтому вызывающая сторона должна обрабатывать ошибки доступа и отдельных пользователей |
 | Отправка, изменение, удаление и получение сообщений | Типизировано | Адресация по чату/пользователю, валидация, ответ, пересылка и пагинация `before`/`after`; прежние сигнатуры `from`/`to` сохранены |
+| Кнопка `clipboard` | Типизировано, зависит от клиента | Соответствует актуальным REST/OpenAPI и официальным SDK; некоторые клиенты MAX не отображают её в клавиатуре |
 | Ответы на callback-запросы | Типизировано | Заменяющее сообщение и `disable_link_preview`; прежнее поле `notification` совместимо с протоколом, но помечено устаревшим |
 | Подписки и длительный опрос | Типизировано | Для рабочего окружения рекомендуется webhook |
+| События `bot_added` | Типизировано | Принимаются как актуальные события без `user`, так и прежние события с `user` |
 | Получение URL для загрузки | Типизировано с предварительной проверкой | Десятичные лимиты: image 50 MB, video 250 MB, audio 256 MB, file 4 GB |
 | Multipart-загрузка | Потоковая загрузка | Файл не буферизуется целиком |
 | Возобновляемая загрузка | Типизированная потоковая утилита | `Content-Range`, повтор текущего чанка, уведомление о ходе выполнения и отмена |
@@ -94,6 +99,7 @@ Comment events are also represented by `Update::CommentCreated`, `Update::Commen
 - Некорректное известное обновление преобразуется в `Update::Unknown`, чтобы не потерять доставленное событие.
 - Типизированные методы запросов проверяют документированные ограничения до сетевого вызова.
 - Вложенные в `payload` метаданные видео и аудио из 3.x по-прежнему читаются, а сериализация использует актуальную верхнеуровневую форму.
+- Необязательное поле `bot_added.user` сохраняет совместимость с актуальной и прежней формой события.
 - Для удалённого endpoint совместимая сигнатура может временно сохраняться как устаревшая, но вызов всё равно может завершиться ошибкой платформы.
 
 ### Комментарии

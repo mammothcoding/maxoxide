@@ -479,6 +479,8 @@ async fn run_private_phase(
                 "bot.send_message_to_chat(open_app_button)",
                 "manual.observe_open_app_button",
                 "bot.send_message_to_chat(clipboard_button)",
+                "bot.get_message(clipboard_button)",
+                "api.clipboard_button_round_trip",
                 "manual.observe_clipboard_button",
                 "bot.send_message_to_chat(chat_button)",
                 "manual.chat_button_click",
@@ -738,8 +740,8 @@ async fn run_private_phase(
             "manual.observe_link_button",
             tr(
                 lang,
-                "Is the link button visible in the sent keyboard?",
-                "Видна ли в отправленной клавиатуре кнопка-ссылка?",
+                "Is the `Open docs` link button visible in the last row of the sent keyboard? It should open https://dev.max.ru/docs-api.",
+                "Видна ли в последней строке отправленной клавиатуры кнопка-ссылка `Открыть документацию`? Она должна открывать https://dev.max.ru/docs-api.",
             ),
         )?;
 
@@ -832,15 +834,16 @@ async fn run_private_phase(
             );
         }
 
+        let clipboard_payload = "maxoxide-live-clipboard-payload";
         let clipboard_body = NewMessageBody::text(tr(
             lang,
             "MAX platform probe: clipboard button.",
-            "Проверка платформы MAX: clipboard-кнопка.",
+            "Проверка платформы MAX: кнопка `clipboard`.",
         ))
         .with_keyboard(KeyboardPayload {
             buttons: vec![vec![Button::clipboard(
                 tr(lang, "Copy text", "Скопировать текст"),
-                "maxoxide-live-clipboard-payload",
+                clipboard_payload,
             )]],
         });
         let clipboard_message = harness
@@ -853,24 +856,80 @@ async fn run_private_phase(
                 },
             )
             .await;
-        if clipboard_message.is_some() {
-            confirm_case(
+        if let Some(clipboard_message) = clipboard_message {
+            let message_id = clipboard_message.message_id().to_string();
+            let persisted_message = harness
+                .api_case(
+                    report,
+                    "bot.get_message(clipboard_button)",
+                    move |bot| async move { bot.get_message(&message_id).await },
+                )
+                .await;
+
+            print_case("api.clipboard_button_round_trip");
+            if let Some(persisted_message) = persisted_message {
+                if message_has_clipboard_button(&persisted_message, clipboard_payload) {
+                    let detail = tr(
+                        lang,
+                        "GET /messages/{messageId} retained the clipboard button and payload",
+                        "GET /messages/{messageId} сохранил кнопку `clipboard` и её payload",
+                    );
+                    report.pass("api.clipboard_button_round_trip", detail);
+                    println!("   PASS: {detail}");
+                } else {
+                    let detail = tr(
+                        lang,
+                        "MAX accepted the message but GET /messages/{messageId} did not return the documented clipboard button",
+                        "MAX принял сообщение, но GET /messages/{messageId} не вернул документированную кнопку `clipboard`",
+                    );
+                    report.fail("api.clipboard_button_round_trip", detail);
+                    println!("   FAIL: {detail}");
+                }
+            } else {
+                let detail = tr(
+                    lang,
+                    "the clipboard message could not be read back",
+                    "сообщение с кнопкой `clipboard` не удалось прочитать повторно",
+                );
+                report.skip("api.clipboard_button_round_trip", detail);
+                println!("   SKIP: {detail}");
+            }
+
+            print_case("manual.observe_clipboard_button");
+            if confirm(
                 lang,
-                report,
-                "manual.observe_clipboard_button",
                 tr(
                     lang,
-                    "Is the clipboard button visible, and does tapping it copy the expected text?",
-                    "Видна ли clipboard-кнопка, и копирует ли нажатие ожидаемый текст?",
+                    "Is the clipboard button visible, and does tapping it copy `maxoxide-live-clipboard-payload`?",
+                    "Видна ли кнопка `clipboard`, и копирует ли нажатие `maxoxide-live-clipboard-payload`?",
                 ),
-            )?;
+                true,
+            )? {
+                report.pass(
+                    "manual.observe_clipboard_button",
+                    tr(lang, "tester confirmed", "тестер подтвердил"),
+                );
+            } else {
+                let detail = tr(
+                    lang,
+                    "the documented clipboard button was not visible or did not copy the expected payload",
+                    "документированная кнопка `clipboard` не отображается или не копирует ожидаемый payload",
+                );
+                report.fail("manual.observe_clipboard_button", detail);
+                println!("   FAIL: {detail}");
+            }
         } else {
-            report.skip(
-                "manual.observe_clipboard_button",
+            skip_cases(
+                report,
+                &[
+                    "bot.get_message(clipboard_button)",
+                    "api.clipboard_button_round_trip",
+                    "manual.observe_clipboard_button",
+                ],
                 tr(
                     lang,
                     "clipboard button message was not sent",
-                    "сообщение с clipboard-кнопкой не было отправлено",
+                    "сообщение с кнопкой `clipboard` не было отправлено",
                 ),
             );
         }
@@ -2897,16 +2956,16 @@ async fn run_group_phase(
         "bot.add_members",
         tr(
             lang,
-            "MAX removed POST /chats/{chatId}/members on September 30, 2026",
-            "MAX удалил POST /chats/{chatId}/members 30 сентября 2026 года",
+            "MAX restricts POST /chats/{chatId}/members, so the live test does not change group membership",
+            "MAX ограничивает POST /chats/{chatId}/members, поэтому live-тест не изменяет состав группы",
         ),
     );
     report.skip(
         "bot.remove_member_with_options",
         tr(
             lang,
-            "the reversible membership probe is unavailable after removal of add_members",
-            "обратимая проверка состава недоступна после удаления add_members",
+            "safe rollback through add_members is not guaranteed while the endpoint is restricted",
+            "безопасный откат через add_members не гарантирован, пока endpoint ограничен",
         ),
     );
 
@@ -2922,6 +2981,7 @@ async fn run_group_phase(
         skip_cases(
             report,
             &[
+                "update.bot_added",
                 "manual.group_activation",
                 "bot.get_chat(group)",
                 "bot.get_members",
@@ -3027,6 +3087,7 @@ async fn run_group_phase(
         skip_cases(
             report,
             &[
+                "update.bot_added",
                 "bot.get_chat(group)",
                 "bot.get_members",
                 "bot.get_members_by_ids",
@@ -3060,6 +3121,42 @@ async fn run_group_phase(
     match lang {
         Language::English => println!("Selected group chat id: {group_chat_id}"),
         Language::Russian => println!("Выбранный group chat id: {group_chat_id}"),
+    }
+
+    print_case("update.bot_added");
+    match harness.bot_added_observation(group_chat_id) {
+        BotAddedObservation::Typed { user_present } => {
+            let detail = match (lang, user_present) {
+                (Language::English, true) => "typed event received; user field present",
+                (Language::English, false) => "typed event received; user field absent",
+                (Language::Russian, true) => {
+                    "типизированное событие получено; поле user присутствует"
+                }
+                (Language::Russian, false) => {
+                    "типизированное событие получено; поле user отсутствует"
+                }
+            };
+            report.pass("update.bot_added", detail);
+            println!("   PASS: {detail}");
+        }
+        BotAddedObservation::Unknown => {
+            let detail = tr(
+                lang,
+                "bot_added for the selected group was preserved as Update::Unknown",
+                "bot_added для выбранной группы сохранён как Update::Unknown",
+            );
+            report.fail("update.bot_added", detail);
+            println!("   FAIL: {detail}");
+        }
+        BotAddedObservation::Missing => {
+            let detail = tr(
+                lang,
+                "bot_added for the selected group was not observed during this run",
+                "bot_added для выбранной группы не наблюдался во время этого прогона",
+            );
+            report.skip("update.bot_added", detail);
+            println!("   SKIP: {detail}");
+        }
     }
 
     let group_chat = harness
@@ -4080,7 +4177,15 @@ struct Harness {
     poll_timeout: u32,
     transport: UpdateTransport,
     webhook_updates: Option<WebhookUpdates>,
+    observed_bot_added: Vec<(i64, bool)>,
+    unknown_bot_added: Vec<i64>,
     lang: Language,
+}
+
+enum BotAddedObservation {
+    Typed { user_present: bool },
+    Unknown,
+    Missing,
 }
 
 impl Harness {
@@ -4099,6 +4204,8 @@ impl Harness {
             poll_timeout,
             transport,
             webhook_updates,
+            observed_bot_added: Vec::new(),
+            unknown_bot_added: Vec::new(),
             lang,
         }
     }
@@ -4377,6 +4484,7 @@ impl Harness {
             }
 
             for update in response.updates {
+                self.observe_bot_added(&update);
                 if predicate(&update) {
                     return Ok(Some(update));
                 }
@@ -4395,11 +4503,6 @@ impl Harness {
         F: Fn(&Update) -> bool,
     {
         let lang = self.lang;
-        let receiver = self
-            .webhook_updates
-            .as_mut()
-            .map(|updates| &mut updates.receiver)
-            .ok_or_else(|| io::Error::other("webhook receiver is not configured"))?;
         let started = Instant::now();
         let mut logged_non_matching = 0usize;
 
@@ -4409,8 +4512,18 @@ impl Harness {
                 return Ok(None);
             }
 
-            match tokio_timeout(remaining, receiver.recv()).await {
+            let received = {
+                let receiver = self
+                    .webhook_updates
+                    .as_mut()
+                    .map(|updates| &mut updates.receiver)
+                    .ok_or_else(|| io::Error::other("webhook receiver is not configured"))?;
+                tokio_timeout(remaining, receiver.recv()).await
+            };
+
+            match received {
                 Ok(Some(update)) => {
+                    self.observe_bot_added(&update);
                     if predicate(&update) {
                         return Ok(Some(update));
                     }
@@ -4465,6 +4578,40 @@ impl Harness {
     async fn pause(&self) {
         if !self.request_delay.is_zero() {
             sleep(self.request_delay).await;
+        }
+    }
+
+    fn observe_bot_added(&mut self, update: &Update) {
+        match update {
+            Update::BotAdded { chat_id, user, .. } => {
+                self.observed_bot_added.push((*chat_id, user.is_some()));
+            }
+            Update::Unknown {
+                update_type: Some(update_type),
+                raw,
+                ..
+            } if update_type == "bot_added" => {
+                if let Some(chat_id) = raw.get("chat_id").and_then(serde_json::Value::as_i64) {
+                    self.unknown_bot_added.push(chat_id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn bot_added_observation(&self, chat_id: i64) -> BotAddedObservation {
+        if let Some((_, user_present)) = self
+            .observed_bot_added
+            .iter()
+            .find(|(observed_chat_id, _)| *observed_chat_id == chat_id)
+        {
+            BotAddedObservation::Typed {
+                user_present: *user_present,
+            }
+        } else if self.unknown_bot_added.contains(&chat_id) {
+            BotAddedObservation::Unknown
+        } else {
+            BotAddedObservation::Missing
         }
     }
 }
@@ -4630,6 +4777,26 @@ fn is_contact(attachment: &Attachment) -> bool {
 
 fn is_location(attachment: &Attachment) -> bool {
     matches!(attachment, Attachment::Location { .. })
+}
+
+fn message_has_clipboard_button(message: &Message, expected_payload: &str) -> bool {
+    message
+        .body
+        .attachments
+        .as_ref()
+        .is_some_and(|attachments| {
+            attachments.iter().any(|attachment| match attachment {
+                Attachment::InlineKeyboard { payload } => payload.buttons.iter().any(|row| {
+                    row.iter().any(|button| {
+                        matches!(
+                            button,
+                            Button::Clipboard { payload, .. } if payload == expected_payload
+                        )
+                    })
+                }),
+                _ => false,
+            })
+        })
 }
 
 fn looks_like_client_map_card(message: &Message) -> bool {
@@ -5073,6 +5240,19 @@ fn print_update_details(lang: Language, update: &Update) {
                 }
             }
         }
+        Update::BotAdded {
+            chat_id,
+            user,
+            is_channel,
+            ..
+        } => {
+            println!("   chat_id: {chat_id}");
+            println!("   is_channel: {is_channel:?}");
+            println!("   user_present: {}", user.is_some());
+            if let Some(user) = user {
+                println!("   user_id: {}", user.user_id);
+            }
+        }
         Update::Unknown { .. } => {
             println!("   raw_update: <omitted>");
         }
@@ -5180,8 +5360,8 @@ fn extract_sender_user_id(update: &Update) -> Option<i64> {
             message.sender.as_ref().map(|user| user.user_id)
         }
         Update::MessageCallback { callback, .. } => Some(callback.user.user_id),
+        Update::BotAdded { user, .. } => user.as_ref().map(|user| user.user_id),
         Update::BotStarted { user, .. }
-        | Update::BotAdded { user, .. }
         | Update::BotRemoved { user, .. }
         | Update::BotStopped { user, .. }
         | Update::DialogCleared { user, .. }

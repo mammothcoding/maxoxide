@@ -15,9 +15,9 @@ git checkout "v<version>"
 cargo run --example live_api_test
 ```
 
-Replace `<version>` with the maxoxide version in your application; for example, use `git checkout v4.0.1` for version `4.0.1`. To exercise unreleased code from the default branch, omit `git checkout`.
+Replace `<version>` with the maxoxide version in your application; for example, use `git checkout v5.0.0` for version `5.0.0`. To exercise unreleased code from the default branch, omit `git checkout`.
 
-Rust 1.85 or newer is required.
+Rust 1.88 or newer is required.
 
 ## Credentials
 
@@ -68,7 +68,7 @@ The example checks or offers interactive checks for:
 - comment listing and optional confirmed creation, retrieval, editing, and deletion;
 - upload URLs, streamed file/byte uploads, optional image/video/audio send helpers, and the returned `video_type` for a regular video upload;
 - webhook subscriptions and optional temporary command-menu replacement;
-- optional group metadata, members, administrators, sender actions, pinning, title rollback, leaving, and deletion.
+- optional group metadata, members, administrators, sender actions, pinning, title rollback, leaving, and deletion; while waiting for `/group_live`, the example also records whether `bot_added` for that group was parsed as a typed event and whether its optional `user` field was present.
 
 Optional scenarios without the required input or manual confirmation are reported as `SKIP`. The final summary lists every `PASS`, `FAIL`, and `SKIP`; one or more failures produce a non-zero process exit status.
 
@@ -91,7 +91,8 @@ MAX does not return webhook secrets from `get_subscriptions`. If an existing sub
 
 ## Limitations
 
-- `Bot::add_members` and the formerly reversible member-removal probe are reported as `SKIP` because MAX removed the add-members endpoint on September 30, 2026.
+- `Bot::add_members` and the formerly reversible member-removal probe are reported as `SKIP` because MAX restricts the add-members endpoint and the example cannot guarantee rollback of a membership change.
+- The clipboard check reads the sent message back through `GET /messages/{messageId}` before asking about client rendering. This separates an API round-trip failure from a client that omits the documented button.
 - The experimental Digital ID partner integration is outside this example and requires separate credentials and onboarding schemas.
 - A successful run validates the selected scenarios for that bot, account, client, and point in time. It does not prove production capacity, availability, or correctness of application-specific handlers.
 - Treat console output as diagnostic data and review it before sharing. Do not publish credentials, personal data, chat identifiers, or webhook details.

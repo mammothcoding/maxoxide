@@ -116,6 +116,10 @@ pub(crate) fn api_error_from_response(
 }
 
 /// Retry policy for temporary MAX API and transport failures.
+///
+/// By default, up to three attempts are made: the initial request and two
+/// retries with exponential delays of one and two seconds when the server does
+/// not provide `Retry-After`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryPolicy {
     /// Total number of attempts, including the first request.
@@ -906,13 +910,16 @@ impl Bot {
     }
 
     fn is_retryable(method: &Method, path: &str, error: &MaxError) -> bool {
+        // Запрос временного upload URL не создаёт пользовательский ресурс.
+        let safely_retryable = method != Method::POST || path == "/uploads";
+
         match error {
             MaxError::Api(error) if error.is_attachment_not_ready() => {
                 method == Method::POST && path == "/messages"
             }
             MaxError::Api(error) if error.is_rate_limited() => true,
-            MaxError::Api(error) if error.is_server_error() => method != Method::POST,
-            MaxError::Http(_) => method != Method::POST,
+            MaxError::Api(error) if error.is_server_error() => safely_retryable,
+            MaxError::Http(_) => safely_retryable,
             _ => false,
         }
     }
@@ -1606,9 +1613,9 @@ impl Bot {
     }
 
     /// POST /chats/{chatId}/members — Add members to a chat.
-    #[deprecated(
-        note = "MAX ограничил POST /chats/{chatId}/members 9 сентября 2026 года и удалил 30 сентября 2026 года"
-    )]
+    ///
+    /// MAX ограничивает этот метод с 9 сентября 2026 года, поэтому вызывающая
+    /// сторона должна обрабатывать ошибки доступа и отдельных пользователей.
     pub async fn add_members(&self, chat_id: i64, user_ids: Vec<i64>) -> Result<SimpleResult> {
         self.post(
             &format!("/chats/{chat_id}/members"),
@@ -1762,6 +1769,10 @@ impl Bot {
     // ────────────────────────────────────────────────
 
     /// POST /uploads — Get an upload URL for a given file type.
+    ///
+    /// Temporary transport and 5xx failures are retried according to
+    /// [`RetryPolicy`] because requesting a signed destination creates no
+    /// user-visible resource.
     pub async fn get_upload_url(&self, upload_type: UploadType) -> Result<UploadEndpoint> {
         self.post_with_query(
             "/uploads",

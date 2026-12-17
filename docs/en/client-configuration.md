@@ -12,7 +12,7 @@
 - three attempts for retryable failures, exponential delay from 1 to 30 seconds;
 - numeric `Retry-After` support on HTTP 429.
 
-POST requests are not generically retried because they may create duplicates. The client only retries POST for a 429 response and the documented attachment-not-ready send response. GET, PUT, PATCH, and DELETE may retry transport and 5xx failures.
+POST requests are not generically retried because they may create duplicates. The client retries POST for a 429 response, the documented attachment-not-ready send response, and transport/5xx failures from `POST /uploads`. Requesting a signed upload destination has no user-visible side effect, so retrying it is safe. GET, PUT, PATCH, and DELETE may retry transport and 5xx failures.
 
 ## Builder
 

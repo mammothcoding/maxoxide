@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, fmt};
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
     de::{DeserializeOwned, Error as DeError},
@@ -1712,8 +1712,9 @@ pub enum Button {
     },
     /// Copies the payload to the clipboard.
     ///
-    /// This button exists in the official Go SDK, but is not listed in the
-    /// public REST documentation's button overview yet.
+    /// The current REST documentation, OpenAPI schema, and official SDKs list
+    /// this button, but some MAX clients have been observed omitting it from
+    /// the rendered keyboard.
     Clipboard {
         /// Text displayed on the button.
         text: String,
@@ -2564,8 +2565,8 @@ pub enum Update {
         timestamp: i64,
         /// Chat to which the bot was added.
         chat_id: i64,
-        /// User associated with the membership change.
-        user: User,
+        /// User associated with the membership change, when supplied by MAX.
+        user: Option<User>,
         /// Whether the target chat is a channel.
         is_channel: Option<bool>,
     },
@@ -2934,6 +2935,16 @@ impl<'de> Deserialize<'de> for Update {
         }
 
         #[derive(Deserialize)]
+        struct BotAddedUpdate {
+            timestamp: i64,
+            chat_id: i64,
+            #[serde(default)]
+            user: Option<User>,
+            #[serde(default)]
+            is_channel: Option<bool>,
+        }
+
+        #[derive(Deserialize)]
         struct BotChatUpdate {
             timestamp: i64,
             chat_id: i64,
@@ -3110,7 +3121,7 @@ impl<'de> Deserialize<'de> for Update {
                     user_locale: wire.user_locale,
                 }
             }),
-            "bot_added" => parse_update!(BotChatUpdate, |wire: BotChatUpdate| {
+            "bot_added" => parse_update!(BotAddedUpdate, |wire: BotAddedUpdate| {
                 Self::BotAdded {
                     timestamp: wire.timestamp,
                     chat_id: wire.chat_id,

@@ -112,6 +112,7 @@ async fn dispatches_comment_and_admin_permission_handlers() {
             Dispatcher::on_bot_admin_permissions_changed::<_, _>,
             "bot_admin_permissions_changed",
         ),
+        (Dispatcher::on_bot_added::<_, _>, "bot_added"),
     ] {
         let handled = handled.clone();
         register(&mut dispatcher, move |_context: Context| {
@@ -154,6 +155,12 @@ async fn dispatches_comment_and_admin_permission_handlers() {
             "post_id": "post-1"
         }),
         serde_json::from_str(include_str!("fixture_bot_admin_permissions_changed.json")).unwrap(),
+        serde_json::json!({
+            "update_type": "bot_added",
+            "timestamp": 1004,
+            "chat_id": -42,
+            "is_channel": true
+        }),
     ];
 
     for value in updates {
@@ -166,7 +173,8 @@ async fn dispatches_comment_and_admin_permission_handlers() {
             "comment_created",
             "comment_edited",
             "comment_removed",
-            "bot_admin_permissions_changed"
+            "bot_admin_permissions_changed",
+            "bot_added"
         ]
     );
 }

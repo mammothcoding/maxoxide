@@ -1,13 +1,12 @@
 [package]
 name = "maxoxide"
-version = "4.0.1"
+version = "5.0.0"
 authors = ["Mammoth <dev@mtcoding.com>"]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 description = "Production-ready async Rust SDK for the MAX messenger Bot API"
 license = "MIT"
 repository = "https://github.com/mammothcoding/maxoxide"
-homepage = "https://github.com/mammothcoding/maxoxide"
 documentation = "https://docs.rs/maxoxide"
 readme = "README.md"
 keywords = ["max", "messenger", "bot", "api", "async"]
@@ -30,8 +29,8 @@ futures-util = "0.3"
 thiserror = "2"
 tracing = "0.1"
 regex = "1"
-hmac = "0.12"
-sha2 = "0.10"
+hmac = "0.13"
+sha2 = "0.11.3"
 subtle = "2"
 url = "2"
 

@@ -21,7 +21,7 @@ Webhook instances должны безопасно работать горизо�
 ## Retry и idempotency
 
 - GET, PUT, PATCH и DELETE повторяют transport/5xx/429 по `RetryPolicy`.
-- POST повторяется только после 429 и attachment-not-ready при отправке сообщения.
+- POST повторяется после 429, attachment-not-ready при отправке сообщения и transport/5xx ошибок от `POST /uploads`.
 - Числовой `Retry-After` имеет приоритет, но ограничен `RetryPolicy::max_delay`.
 - Resumable upload повторяет только активный chunk.
 - После webhook 5xx возможна повторная доставка; side effects приложения должны быть idempotent.

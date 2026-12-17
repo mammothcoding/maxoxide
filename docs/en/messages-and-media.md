@@ -89,6 +89,8 @@ Validation enforces 30 rows, 7 buttons per normal row, 3 buttons in rows contain
 
 Available button builders include callback, link, message, open app, clipboard, contact, geo location, and chat creation.
 
+`Button::clipboard` follows the current REST documentation, OpenAPI 0.0.34, and official Go and TypeScript SDKs. Some MAX clients have nevertheless been observed omitting this button from the rendered keyboard, so verify it in every target client and provide another way to access essential text.
+
 ## Attachment requests
 
 `NewAttachment` supports:

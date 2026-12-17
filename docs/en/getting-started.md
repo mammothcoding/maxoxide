@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Rust 1.85 or newer.
+- Rust 1.88 or newer.
 - A bot created in MAX for Partners and its Bot API token.
 - HTTPS webhook infrastructure for production. MAX describes long polling as a development and testing transport.
 
@@ -10,7 +10,7 @@ Add the crate and Tokio:
 
 ```toml
 [dependencies]
-maxoxide = "4"
+maxoxide = "5"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
 ```
 

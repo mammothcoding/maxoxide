@@ -271,16 +271,42 @@ fn test_update_chat_id_helper() {
         timestamp: 1,
         message: make_message(42, "hello"),
     };
-    let bot_added = Update::BotAdded {
-        timestamp: 1,
-        chat_id: -100,
-        user: make_user(3, "Carol"),
-        is_channel: Some(false),
-    };
+    let bot_added: Update = serde_json::from_value(serde_json::json!({
+        "update_type": "bot_added",
+        "timestamp": 1,
+        "chat_id": -100,
+        "user": {"user_id": 3, "first_name": "Carol"},
+        "is_channel": false
+    }))
+    .unwrap();
+    let bot_added_without_user: Update = serde_json::from_value(serde_json::json!({
+        "update_type": "bot_added",
+        "timestamp": 2,
+        "chat_id": -101,
+        "is_channel": true
+    }))
+    .unwrap();
     let callback_without_message = make_callback("btn:ok");
 
     assert_eq!(message_update.chat_id(), Some(42));
     assert_eq!(bot_added.chat_id(), Some(-100));
+    assert!(matches!(
+        &bot_added,
+        Update::BotAdded {
+            user: Some(user),
+            ..
+        } if user.user_id == 3
+    ));
+    assert!(matches!(
+        &bot_added_without_user,
+        Update::BotAdded {
+            chat_id: -101,
+            user: None,
+            is_channel: Some(true),
+            ..
+        }
+    ));
+    assert_eq!(bot_added_without_user.chat_id(), Some(-101));
     assert_eq!(callback_without_message.chat_id(), None);
 }
 

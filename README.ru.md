@@ -6,13 +6,13 @@
 
 Ориентированный на production асинхронный Rust SDK для Bot API мессенджера [MAX](https://max.ru).
 
-[English README](README.md) | [Русские руководства](docs/ru/README.md) | [English guides](docs/en/README.md) | [Поддержка API](API_SUPPORT.md) | [Миграция на v4](MIGRATION.md)
+[English README](README.md) | [Русские руководства](docs/ru/README.md) | [English guides](docs/en/README.md) | [Поддержка API](API_SUPPORT.md) | [Миграция на v5](MIGRATION.md)
 
 ## Установка
 
 ```toml
 [dependencies]
-maxoxide = "4"
+maxoxide = "5"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -25,7 +25,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 | `digital-id` | Experimental partner client проверки возраста MAX Цифрового ID |
 | `socks-proxy` | Поддержка SOCKS во встроенном клиенте `reqwest` |
 
-Минимальная версия Rust — 1.85.
+Минимальная версия Rust — 1.88.
 
 ## Быстрый старт
 
@@ -119,7 +119,7 @@ cargo run --example digital_id --features digital-id
 - `chat_id` обозначает конкретный диалог, группу или канал; `user_id` — глобального пользователя MAX.
 - Нельзя передавать токен бота в query. maxoxide использует заголовок `Authorization`.
 - Не отключайте проверку TLS. Для своего клиента используйте `RussianTlsExt::russian_tls()`.
-- `Bot::add_members` помечен устаревшим: MAX удалил этот endpoint 30 сентября 2026 года без замены в Bot API.
+- MAX ограничивает `Bot::add_members`; обрабатывайте ошибки доступа и отдельных пользователей, даже если бот является администратором.
 - Digital ID является experimental partner integration без проверки на live service. Перед production сверяйте endpoint, authorization и пользовательские serde-модели с актуальной onboarding-документацией MAX.
 
 Перед production-развёртыванием прочитайте [SECURITY.md](SECURITY.md), [API_SUPPORT.md](API_SUPPORT.md) и [CHANGELOG.md](CHANGELOG.md).

@@ -1,6 +1,49 @@
-# Migrating to maxoxide 4.0
+# Migrating to maxoxide 5.0
 
 ## English
+
+### Migrating from 4.x to 5.0
+
+Version 5.0 follows the current MAX `bot_added` event shape and requires Rust 1.88.
+
+Update the dependency first:
+
+```toml
+maxoxide = "5"
+```
+
+#### `bot_added` user
+
+MAX no longer includes `user` in current `bot_added` events. The field is now optional, while events in the previous format remain supported.
+
+Before:
+
+```rust
+let user_id = match &update {
+    Update::BotAdded { user, .. } => Some(user.user_id),
+    _ => None,
+};
+```
+
+After:
+
+```rust
+let user_id = match &update {
+    Update::BotAdded { user, .. } => user.as_ref().map(|user| user.user_id),
+    _ => None,
+};
+```
+
+Use `Update::chat_id()` to maintain a chat registry without depending on `user`. The helper returns the `chat_id` for both the current and previous `bot_added` payloads.
+
+#### Rust and RustCrypto
+
+- The minimum supported Rust version is now 1.88.
+- `hmac` is updated to 0.13 and `sha2` to 0.11.3. The Mini App, contact, and webhook algorithms and wire formats are unchanged.
+
+#### Adding chat members
+
+`Bot::add_members` is no longer deprecated because current MAX documentation and OpenAPI 0.0.34 include the endpoint again. MAX still marks it as restricted; keep handling authorization failures and inspect `failed_user_ids` and `failed_user_details` in successful responses.
 
 ### Migrating from 3.x to 4.0
 
@@ -67,7 +110,7 @@ Version 3.1 is source-compatible with 3.0 for normal external use. `Update` rema
 - Handle `CommentCreated`, `CommentEdited`, `CommentRemoved`, and `BotAdminPermissionsChanged` when relevant. The administrator-permission event is delivered only by webhook.
 - Use `answer_callback_with_options` when `disable_link_preview` is needed for a replacement callback message.
 - Empty and oversized upload input now returns `MaxError::Validation` before `POST /uploads`.
-- Replace `Bot::add_members`: MAX restricted the endpoint on September 9, 2026 and removed it on September 30, 2026 without a Bot API replacement. The method remains temporarily available only as a deprecated compatibility signature.
+- `Bot::add_members` was deprecated in 3.1 after the endpoint disappeared from the public contract. Current MAX documentation lists it as restricted, and maxoxide 5.0 removes the deprecation.
 - Comments CRUD is active and no longer treated as an unavailable experimental contract.
 
 ### Migrating from 2.x to 3.0
@@ -186,6 +229,49 @@ Create `WebhookService`, configure secret/limits once, then call `axum_adapter::
 
 ## Русский
 
+### Переход с 4.x на 5.0
+
+Версия 5.0 следует актуальной форме события MAX `bot_added` и требует Rust 1.88.
+
+Сначала обновите зависимость:
+
+```toml
+maxoxide = "5"
+```
+
+#### Пользователь в `bot_added`
+
+MAX больше не передаёт `user` в актуальных событиях `bot_added`. Поле стало необязательным, при этом события в прежнем формате по-прежнему поддерживаются.
+
+Было:
+
+```rust
+let user_id = match &update {
+    Update::BotAdded { user, .. } => Some(user.user_id),
+    _ => None,
+};
+```
+
+Стало:
+
+```rust
+let user_id = match &update {
+    Update::BotAdded { user, .. } => user.as_ref().map(|user| user.user_id),
+    _ => None,
+};
+```
+
+Для ведения реестра чатов без зависимости от `user` используйте `Update::chat_id()`. Вспомогательный метод возвращает `chat_id` как для актуального, так и для прежнего содержимого `bot_added`.
+
+#### Rust и RustCrypto
+
+- Минимальная поддерживаемая версия Rust повышена до 1.88.
+- `hmac` обновлён до 0.13, а `sha2` — до 0.11.3. Алгоритмы и представление данных Mini App, контактов и webhook в протоколе не изменились.
+
+#### Добавление участников чата
+
+С `Bot::add_members` снята пометка об устаревании, поскольку актуальная документация MAX и OpenAPI 0.0.34 снова содержат endpoint. MAX по-прежнему указывает, что метод ограничен; продолжайте обрабатывать ошибки авторизации и проверяйте `failed_user_ids` и `failed_user_details` в успешных ответах.
+
 ### Переход с 3.x на 4.0
 
 Версия 4.0 исправляет модель полученных медиа и поэтому несовместима на уровне исходного кода для приложений, которые называют `MediaPayload` либо разбирают варианты изображений, видео или аудио. Минимальная поддерживаемая версия Rust остаётся 1.85.
@@ -251,7 +337,7 @@ if let Attachment::Video {
 - При необходимости обрабатывайте `CommentCreated`, `CommentEdited`, `CommentRemoved` и `BotAdminPermissionsChanged`. Событие изменения прав администратора доставляется только через webhook.
 - Для `disable_link_preview` в заменяющем callback-сообщении используйте `answer_callback_with_options`.
 - Пустые и превышающие лимит данные загрузки теперь возвращают `MaxError::Validation` до `POST /uploads`.
-- Замените использование `Bot::add_members`: MAX ограничил endpoint 9 сентября 2026 года и удалил 30 сентября 2026 года без замены в Bot API. Метод временно сохранён только как устаревшая совместимая сигнатура.
+- `Bot::add_members` был помечен устаревшим в 3.1 после исчезновения endpoint из публичного контракта. Актуальная документация MAX описывает его как ограниченный, а maxoxide 5.0 снимает пометку об устаревании.
 - CRUD комментариев действует и больше не считается недоступным экспериментальным контрактом.
 
 ### Переход с 2.x на 3.0

@@ -5,7 +5,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::Deserialize;
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
@@ -276,7 +276,9 @@ fn decode_hash(hash: &str) -> Result<[u8; 32], MiniAppValidationError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Hmac, Mac, MiniAppContact, MiniAppValidationError, MiniAppValidator, Sha256};
+    use super::{
+        Hmac, KeyInit, Mac, MiniAppContact, MiniAppValidationError, MiniAppValidator, Sha256,
+    };
 
     fn signed_data(token: &str, auth_date: u64) -> String {
         let user = r#"{"id":7,"first_name":"Max","last_name":null,"username":"max","language_code":"ru","photo_url":null}"#;

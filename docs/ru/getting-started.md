@@ -2,7 +2,7 @@
 
 ## Требования
 
-- Rust 1.85 или новее.
+- Rust 1.88 или новее.
 - Бот, созданный на платформе MAX для партнёров, и его Bot API token.
 - HTTPS-инфраструктура для Webhook в production. MAX описывает Long Polling как транспорт для разработки и тестирования.
 
@@ -10,7 +10,7 @@
 
 ```toml
 [dependencies]
-maxoxide = "4"
+maxoxide = "5"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
 ```
 

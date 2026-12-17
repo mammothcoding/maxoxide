@@ -144,14 +144,13 @@ impl RateLimiters {
                 recipients.retain(|_, (_, touched)| {
                     now.duration_since(*touched) < Duration::from_secs(60)
                 });
-                if recipients.len() >= 8192 {
-                    if let Some(oldest) = recipients
+                if recipients.len() >= 8192
+                    && let Some(oldest) = recipients
                         .iter()
                         .min_by_key(|(_, (_, touched))| *touched)
                         .map(|(key, _)| key.clone())
-                    {
-                        recipients.remove(&oldest);
-                    }
+                {
+                    recipients.remove(&oldest);
                 }
             }
             let (limiter, touched) = recipients

@@ -39,6 +39,7 @@ struct TelemetryHeaders {
 struct UploadState {
     upload_url: String,
     upload_requests: Arc<AtomicUsize>,
+    fail_upload_once: bool,
     upload_telemetry: Arc<Mutex<Vec<TelemetryHeaders>>>,
     chunks: Arc<Mutex<Vec<ChunkRequest>>>,
     attempts: Arc<Mutex<HashMap<String, usize>>>,
@@ -46,12 +47,20 @@ struct UploadState {
 
 async fn upload_api(State(state): State<UploadState>, request: Request<Body>) -> Response {
     if request.uri().path() == "/uploads" {
-        state.upload_requests.fetch_add(1, Ordering::SeqCst);
+        let attempt = state.upload_requests.fetch_add(1, Ordering::SeqCst);
         state
             .upload_telemetry
             .lock()
             .unwrap()
             .push(telemetry_headers(&request));
+        if state.fail_upload_once && attempt == 0 {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [("content-type", "application/json")],
+                r#"{"code":"service.unavailable","message":"temporary upload failure"}"#,
+            )
+                .into_response();
+        }
         return (
             StatusCode::OK,
             [("content-type", "application/json")],
@@ -115,6 +124,7 @@ async fn resumable_upload_retries_only_the_failed_chunk() {
     let state = UploadState {
         upload_url: format!("http://{address}/upload"),
         upload_requests: Arc::new(AtomicUsize::new(0)),
+        fail_upload_once: false,
         upload_telemetry: Arc::new(Mutex::new(Vec::new())),
         chunks: Arc::new(Mutex::new(Vec::new())),
         attempts: Arc::new(Mutex::new(HashMap::new())),
@@ -189,12 +199,48 @@ async fn resumable_upload_retries_only_the_failed_chunk() {
 }
 
 #[tokio::test]
+async fn retries_upload_url_after_temporary_server_failure() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let state = UploadState {
+        upload_url: format!("http://{address}/upload"),
+        upload_requests: Arc::new(AtomicUsize::new(0)),
+        fail_upload_once: true,
+        upload_telemetry: Arc::new(Mutex::new(Vec::new())),
+        chunks: Arc::new(Mutex::new(Vec::new())),
+        attempts: Arc::new(Mutex::new(HashMap::new())),
+    };
+    let app = Router::new().fallback(upload_api).with_state(state.clone());
+    let server = tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let bot = Bot::builder("token")
+        .base_url(format!("http://{address}"))
+        .rate_limits(RateLimitConfig::disabled())
+        .retry_policy(RetryPolicy {
+            max_attempts: 2,
+            initial_delay: Duration::ZERO,
+            max_delay: Duration::ZERO,
+        })
+        .build()
+        .unwrap();
+
+    let endpoint = bot.get_upload_url(UploadType::Video).await.unwrap();
+
+    assert_eq!(endpoint.url, format!("http://{address}/upload"));
+    assert_eq!(endpoint.token.as_deref(), Some("file-token"));
+    assert_eq!(state.upload_requests.load(Ordering::SeqCst), 2);
+    server.abort();
+}
+
+#[tokio::test]
 async fn pre_cancelled_upload_stops_before_the_first_chunk() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let state = UploadState {
         upload_url: format!("http://{address}/upload"),
         upload_requests: Arc::new(AtomicUsize::new(0)),
+        fail_upload_once: false,
         upload_telemetry: Arc::new(Mutex::new(Vec::new())),
         chunks: Arc::new(Mutex::new(Vec::new())),
         attempts: Arc::new(Mutex::new(HashMap::new())),
@@ -237,6 +283,7 @@ async fn rejects_empty_and_oversized_uploads_before_requesting_an_upload_url() {
     let state = UploadState {
         upload_url: format!("http://{address}/upload"),
         upload_requests: Arc::new(AtomicUsize::new(0)),
+        fail_upload_once: false,
         upload_telemetry: Arc::new(Mutex::new(Vec::new())),
         chunks: Arc::new(Mutex::new(Vec::new())),
         attempts: Arc::new(Mutex::new(HashMap::new())),

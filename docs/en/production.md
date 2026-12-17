@@ -21,7 +21,7 @@ The recipient limiter map is bounded and evicts idle entries, preventing an unbo
 ## Retry and idempotency
 
 - GET, PUT, PATCH, and DELETE retry transport/5xx/429 failures according to `RetryPolicy`.
-- POST retries only 429 and attachment-not-ready message sends.
+- POST retries 429, attachment-not-ready message sends, and transport/5xx failures from `POST /uploads`.
 - Numeric `Retry-After` takes precedence but is capped by `RetryPolicy::max_delay`.
 - Resumable uploads retry only the active chunk.
 - Webhook 5xx can cause redelivery; application side effects must be idempotent.
